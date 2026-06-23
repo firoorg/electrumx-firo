@@ -212,12 +212,13 @@ class BlockProcessor:
         # Signalled after backing up during a reorg
         self.backed_up_event = asyncio.Event()
 
-        self.dup_tx_hashes = {hex_str_to_hash('7702eaa0e042846d39d01eeb4c87f774913022e9958cfd714c5c2942af380569'),
-                              hex_str_to_hash('a5210b0bdfe0edaff3f1fb7ac24a379f55bbc51dcc224dc5efc04c1de8b30b2f'),
-                              hex_str_to_hash('1bf147bdaaad84364f6ff49661c66a0d7d4545c0eab2cd997d2ea0f3490393ec'),
-                              hex_str_to_hash('95e55038b16a4f6f81bbdcf3a44b0a76ffc76e395c57c0967229f26088d05fa7'),
-                              hex_str_to_hash('83890738940d7afd1f94a67db072f8fc4fdeea60c1f32e46f082f86ff4be3a48'),
-                              }
+        self.dup_tx_hashes = {
+            hex_str_to_hash('7702eaa0e042846d39d01eeb4c87f774913022e9958cfd714c5c2942af380569'),
+            hex_str_to_hash('a5210b0bdfe0edaff3f1fb7ac24a379f55bbc51dcc224dc5efc04c1de8b30b2f'),
+            hex_str_to_hash('1bf147bdaaad84364f6ff49661c66a0d7d4545c0eab2cd997d2ea0f3490393ec'),
+            hex_str_to_hash('95e55038b16a4f6f81bbdcf3a44b0a76ffc76e395c57c0967229f26088d05fa7'),
+            hex_str_to_hash('83890738940d7afd1f94a67db072f8fc4fdeea60c1f32e46f082f86ff4be3a48'),
+        }
 
     async def run_in_thread_with_lock(self, func, *args):
         # Run in a thread to prevent blocking.  Shielded so that
@@ -687,7 +688,9 @@ class BlockProcessor:
                     blocks = self.prefetcher.get_prefetched_blocks()
                     await self.check_and_advance_blocks(blocks)
         except Exception as e:
-            self.logger.info(f'_process_prefetched_blocks: unhandled exception:{e} at height:{self.height}')
+            self.logger.info(
+                f'_process_prefetched_blocks: unhandled exception:{e} at height:{self.height}'
+            )
             traceback.print_exc()
             raise e
 

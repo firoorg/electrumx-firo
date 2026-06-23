@@ -6,7 +6,7 @@ import logging
 import pytest
 
 from aiorpcx import JSONRPCv1, JSONRPCLoose, RPCError, ignore_after, Request
-from electrumx.lib.coins import BitcoinCash, CoinError, Bitzeny, Dash
+from electrumx.lib.coins import BitcoinCash, CoinError, Bitzeny, Dash, Firo
 from electrumx.server.daemon import Daemon, FakeEstimateFeeDaemon
 
 
@@ -27,6 +27,11 @@ def daemon(request):
 def dash_daemon(request):
     coin = request.param
     return coin.DAEMON(coin, ','.join(urls))
+
+
+@pytest.fixture
+def firo_daemon():
+    return Firo.DAEMON(Firo, ','.join(urls))
 
 
 class ResponseBase:
@@ -337,6 +342,14 @@ async def test_protx(dash_daemon):
     protx_hash = 'deadbeaf'
     dash_daemon.session = ClientSessionGood(('protx', ['info', protx_hash], {}))
     assert await dash_daemon.protx(['info', protx_hash]) == {}
+
+
+@pytest.mark.asyncio
+async def test_firo_getblockheader(firo_daemon):
+    block_hash = 'aa' * 32
+    result = {'height': 1234, 'confirmations': 10}
+    firo_daemon.session = ClientSessionGood(('getblockheader', [block_hash], result))
+    assert await firo_daemon.getblockheader(block_hash) == result
 
 
 # Batch tests

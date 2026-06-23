@@ -575,7 +575,9 @@ class FiroMtpDaemon(Daemon):
 
     def strip_mtp_data(self, raw_block):
         if self.coin.is_mtp(raw_block) and not self.coin.is_progpow(raw_block):
-            hashRootMTP = raw_block[self.coin.MTP_HEADER_DATA_START*2:self.coin.MTP_STRIPPED_HEADER_DATA_END*2]
+            hashRootMTP = raw_block[
+                self.coin.MTP_HEADER_DATA_START*2:self.coin.MTP_STRIPPED_HEADER_DATA_END*2
+            ]
             if not all(v == '0' for v in hashRootMTP):
                 return \
                     raw_block[:self.coin.MTP_HEADER_DATA_START*2] + \
@@ -605,6 +607,10 @@ class FiroMtpDaemon(Daemon):
         '''Set of commands to execute ProTx related actions.'''
         return await self._send_single('protx', params)
 
+    async def getblockheader(self, hex_hash):
+        '''Return the block header metadata for a block hash.'''
+        return await self._send_single('getblockheader', (hex_hash, ))
+
     async def getanonymityset(self, params):
         return await self._send_single('getanonymityset', params)
 
@@ -622,6 +628,7 @@ class FiroMtpDaemon(Daemon):
 
     async def getsparkanonymitysetmeta(self, params):
         return await self._send_single('getsparkanonymitysetmeta', params)
+
     async def getsparkanonymitysetsector(self, params):
         return await self._send_single('getsparkanonymitysetsector', params)
 
@@ -650,7 +657,7 @@ class FiroMtpDaemon(Daemon):
         return await self._send_single('getsparknamedata', params)
 
     async def getfeerate(self):
-            return await self._send_single('getfeerate')
+        return await self._send_single('getfeerate')
 
     async def checkifmncollateral(self, params):
         return await self._send_single('checkifmncollateral', params)
