@@ -3,6 +3,7 @@ from unittest import mock
 
 from aiorpcx import RPCError
 from electrumx import Controller, Env
+from electrumx.server.session import FiroElectrumX
 
 loop = asyncio.new_event_loop()
 
@@ -106,3 +107,71 @@ def _test_transaction_get():
 
     for error_test in [test_verbose_failure, test_wrong_txhash]:
         ensure_text_exception(error_test(), RPCError)
+
+
+def test_firo_block_height():
+    async def test_main_chain_block():
+        sut = mock.Mock()
+        sut.daemon_request = mock.Mock()
+        sut.daemon_request.return_value = coro({
+            'confirmations': 10,
+            'height': 1234,
+        })
+        sut.bump_cost = mock.Mock()
+
+        block_hash = 'aa' * 32
+        res = await FiroElectrumX.block_height(sut, block_hash)
+
+        assert res == 1234
+        sut.daemon_request.assert_called_once_with('getblockheader', block_hash)
+        sut.bump_cost.assert_called_once_with(1.0)
+
+    async def test_orphan_block():
+        sut = mock.Mock()
+        sut.daemon_request = mock.Mock()
+        sut.daemon_request.return_value = coro({
+            'confirmations': -1,
+            'height': 1234,
+        })
+        sut.bump_cost = mock.Mock()
+
+        await FiroElectrumX.block_height(sut, 'aa' * 32)
+
+    async def test_invalid_block_hash():
+        sut = mock.Mock()
+        sut.daemon_request = mock.Mock()
+
+        await FiroElectrumX.block_height(sut, 'cafe')
+
+    loop.run_until_complete(test_main_chain_block())
+
+    for error_test in [test_orphan_block, test_invalid_block_hash]:
+        ensure_text_exception(error_test(), RPCError)
+
+
+def test_firo_block_height_handler_registered():
+    sut = object.__new__(FiroElectrumX)
+    sut.request_handlers = {}
+    sut.block_height = mock.Mock()
+    sut.getanonymityset = mock.Mock()
+    sut.getmintmetadata = mock.Mock()
+    sut.getusedcoinserials = mock.Mock()
+    sut.getlatestcoinid = mock.Mock()
+    sut.getsparkanonymityset = mock.Mock()
+    sut.getsparkanonymitysetmeta = mock.Mock()
+    sut.getsparkanonymitysetsector = mock.Mock()
+    sut.getsparkmintmetadata = mock.Mock()
+    sut.getusedcoinstags = mock.Mock()
+    sut.getusedcoinstagstxhashes = mock.Mock()
+    sut.getsparklatestcoinid = mock.Mock()
+    sut.getfeerate = mock.Mock()
+    sut.getmempoolsparktxids = mock.Mock()
+    sut.getmempoolsparktxs = mock.Mock()
+    sut.getsparknames = mock.Mock()
+    sut.getsparknamedata = mock.Mock()
+    sut.checkifmncollateral = mock.Mock()
+
+    with mock.patch.object(FiroElectrumX.__bases__[0], 'set_request_handlers'):
+        FiroElectrumX.set_request_handlers(sut, (1, 4))
+
+    assert sut.request_handlers['blockchain.block.height'] == sut.block_height

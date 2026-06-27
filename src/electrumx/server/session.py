@@ -94,6 +94,16 @@ def assert_tx_hash(value):
     raise RPCError(BAD_REQUEST, f'{value} should be a transaction hash')
 
 
+def assert_block_hash(value):
+    '''Raise an RPCError if the value is not a valid hexadecimal block hash.'''
+    try:
+        if len(hex_str_to_hash(value)) == 32:
+            return
+    except (ValueError, TypeError):
+        pass
+    raise RPCError(BAD_REQUEST, f'{value} should be a block hash')
+
+
 def assert_hex_str(value: Any) -> None:
     if not is_hex_str(value):
         raise RPCError(BAD_REQUEST, f'{value} should be a hex string')
@@ -2061,6 +2071,7 @@ class AuxPoWElectrumX(ElectrumX):
         # 2 hex chars per byte
         return header[:2*self.coin.TRUNCATED_HEADER_SIZE]
 
+
 class NameIndexElectrumX(ElectrumX):
     def set_request_handlers(self, ptuple):
         super().set_request_handlers(ptuple)
@@ -2113,6 +2124,7 @@ class FiroElectrumX(DashElectrumX):
     def set_request_handlers(self, ptuple):
         super().set_request_handlers(ptuple)
         self.request_handlers.update({
+            'blockchain.block.height': self.block_height,
             'lelantus.getanonymityset': self.getanonymityset,
             'lelantus.getmintmetadata': self.getmintmetadata,
             'lelantus.getusedcoinserials': self.getusedcoinserials,
@@ -2132,6 +2144,17 @@ class FiroElectrumX(DashElectrumX):
 
             'blockchain.checkifmncollateral': self.checkifmncollateral
         })
+
+    async def block_height(self, block_hash):
+        '''Return the main-chain height for a block hash.'''
+        assert_block_hash(block_hash)
+        self.bump_cost(1.0)
+
+        header = await self.daemon_request('getblockheader', block_hash)
+        if header.get('confirmations') == -1:
+            raise RPCError(BAD_REQUEST, f'{block_hash} is not on the main chain')
+
+        return header['height']
 
     async def getanonymityset(self, denom, groupId):
         '''
@@ -2213,7 +2236,8 @@ class FiroElectrumX(DashElectrumX):
         endIndex: end index for the sector
 
         '''
-        result = await self.daemon_request('getsparkanonymitysetsector', [coinGroupId, latestBlock, startIndex, endIndex])
+        result = await self.daemon_request('getsparkanonymitysetsector',
+                                           [coinGroupId, latestBlock, startIndex, endIndex])
         if result is not None:
             return result
         return None
@@ -2279,6 +2303,7 @@ class FiroElectrumX(DashElectrumX):
         if result is not None:
             return result
         return None
+
     async def getsparknames(self):
         '''
         Returns the list of all spark names
