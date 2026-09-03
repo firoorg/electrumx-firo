@@ -190,7 +190,7 @@ class SessionManager:
 
     def _ssl_context(self):
         if self._sslc is None:
-            self._sslc = ssl.SSLContext(ssl.PROTOCOL_TLS)
+            self._sslc = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             self._sslc.load_cert_chain(self.env.ssl_certfile, keyfile=self.env.ssl_keyfile)
         return self._sslc
 
@@ -681,7 +681,8 @@ class SessionManager:
             self.logger.info(f'request timeout {self.env.request_timeout:,d}s')
             self.logger.info(f'initial concurrent {self.env.initial_concurrent:,d}')
 
-            self.logger.info(f'max response size {self.env.max_send:,d} bytes')
+            self.logger.info(f'max send (response) size {self.env.max_send:,d} bytes')
+            self.logger.info(f'max recv (request) size {self.env.max_recv:,d} bytes')
             if self.env.drop_client is not None:
                 self.logger.info(
                     f'drop clients matching: {self.env.drop_client.pattern}'
@@ -1636,18 +1637,18 @@ class ElectrumX(SessionBase):
             self.logger.info(f'sent tx: {hex_hash}')
             return hex_hash
 
-    async def package_broadcast(self, tx_package: Sequence[str], verbose: bool = False) -> dict:
+    async def package_broadcast(self, raw_txs: Sequence[str], verbose: bool = False) -> dict:
         """Broadcast a package of raw transactions to the network (submitpackage).
         The package must consist of a child with its parents,
         and none of the parents may depend on one another.
 
         raw_txs: a list of raw transactions as hexadecimal strings"""
-        assert_list_or_tuple(tx_package)
-        for raw_tx in tx_package:
+        assert_list_or_tuple(raw_txs)
+        for raw_tx in raw_txs:
             assert_hex_str(raw_tx)
-        self.bump_cost(0.25 + sum(len(tx) / 5000 for tx in tx_package))
+        self.bump_cost(0.25 + sum(len(tx) / 5000 for tx in raw_txs))
         try:
-            daemon_result = await self.session_mgr.broadcast_package(tx_package)
+            daemon_result = await self.session_mgr.broadcast_package(raw_txs)
         except DaemonError as e:
             error, = e.args
             message = error['message']
@@ -1657,8 +1658,8 @@ class ElectrumX(SessionBase):
                 f'the tx package was rejected by network rules.\n\n{message}.',
             )
 
-        self.txs_sent += len(tx_package)
-        self.logger.info(f'broadcasted package: {len(tx_package)=}')
+        self.txs_sent += len(raw_txs)
+        self.logger.info(f'broadcasted package: {len(raw_txs)=}')
         if verbose:
             return daemon_result
 
