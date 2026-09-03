@@ -169,9 +169,51 @@ def test_firo_block_height_handler_registered():
     sut.getmempoolsparktxs = mock.Mock()
     sut.getsparknames = mock.Mock()
     sut.getsparknamedata = mock.Mock()
+    sut.verifymessagewithsparkaddress = mock.Mock()
     sut.checkifmncollateral = mock.Mock()
 
     with mock.patch.object(FiroElectrumX.__bases__[0], 'set_request_handlers'):
         FiroElectrumX.set_request_handlers(sut, (1, 4))
 
     assert sut.request_handlers['blockchain.block.height'] == sut.block_height
+    assert (sut.request_handlers['spark.verifymessagewithsparkaddress'] ==
+            sut.verifymessagewithsparkaddress)
+
+
+def test_firo_verify_message_with_spark_address():
+    async def test_valid_request():
+        sut = mock.Mock()
+        sut.daemon_request = mock.Mock(return_value=coro(True))
+        sut.bump_cost = mock.Mock()
+
+        address = 's' * 144
+        proof = 'ab' * 130
+        result = await FiroElectrumX.verifymessagewithsparkaddress(
+            sut, address, proof, 'forum challenge')
+
+        assert result is True
+        sut.daemon_request.assert_called_once_with(
+            'verifymessagewithsparkaddress',
+            [address, proof, 'forum challenge'])
+        sut.bump_cost.assert_called_once_with(5.0)
+
+    async def test_invalid_request(args):
+        sut = mock.Mock()
+        sut.daemon_request = mock.Mock()
+        sut.bump_cost = mock.Mock()
+
+        await FiroElectrumX.verifymessagewithsparkaddress(sut, *args)
+
+    loop.run_until_complete(test_valid_request())
+
+    valid_address = 's' * 144
+    valid_proof = 'ab' * 130
+    invalid_requests = [
+        (1, valid_proof, 'message'),
+        (valid_address[:-1], valid_proof, 'message'),
+        (valid_address, valid_proof[:-2], 'message'),
+        (valid_address, 'zz' * 130, 'message'),
+        (valid_address, valid_proof, '€' * 342),
+    ]
+    for args in invalid_requests:
+        ensure_text_exception(test_invalid_request(args), RPCError)

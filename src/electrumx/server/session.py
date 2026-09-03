@@ -49,6 +49,10 @@ if TYPE_CHECKING:
 BAD_REQUEST = 1
 DAEMON_ERROR = 2
 
+SPARK_ADDRESS_LENGTH = 144
+SPARK_OWNERSHIP_PROOF_LENGTH = 260
+MAX_SPARK_MESSAGE_BYTES = 1024
+
 
 def scripthash_to_hashX(scripthash):
     try:
@@ -2142,6 +2146,7 @@ class FiroElectrumX(DashElectrumX):
             'spark.getmempoolsparktxs': self.getmempoolsparktxs,
             'spark.getsparknames': self.getsparknames,
             'spark.getsparknamedata': self.getsparknamedata,
+            'spark.verifymessagewithsparkaddress': self.verifymessagewithsparkaddress,
 
             'blockchain.checkifmncollateral': self.checkifmncollateral
         })
@@ -2323,6 +2328,21 @@ class FiroElectrumX(DashElectrumX):
         if result is not None:
             return result
         return None
+
+    async def verifymessagewithsparkaddress(self, sparkaddress, proof, message):
+        '''Verify a message ownership proof for a Spark address.'''
+        if not all(isinstance(value, str) for value in (sparkaddress, proof, message)):
+            raise RPCError(BAD_REQUEST, 'address, proof and message should be strings')
+        if len(sparkaddress) != SPARK_ADDRESS_LENGTH:
+            raise RPCError(BAD_REQUEST, 'invalid Spark address length')
+        if len(proof) != SPARK_OWNERSHIP_PROOF_LENGTH or not is_hex_str(proof):
+            raise RPCError(BAD_REQUEST, 'invalid Spark ownership proof')
+        if len(message.encode('utf-8')) > MAX_SPARK_MESSAGE_BYTES:
+            raise RPCError(BAD_REQUEST, 'message exceeds 1024 bytes')
+
+        self.bump_cost(5.0)
+        return await self.daemon_request(
+            'verifymessagewithsparkaddress', [sparkaddress, proof, message])
 
     async def getfeerate(self):
         '''
