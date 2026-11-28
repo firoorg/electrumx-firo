@@ -2337,7 +2337,11 @@ class FiroElectrumX(DashElectrumX):
             raise RPCError(BAD_REQUEST, 'invalid Spark address length')
         if len(proof) != SPARK_OWNERSHIP_PROOF_LENGTH or not is_hex_str(proof):
             raise RPCError(BAD_REQUEST, 'invalid Spark ownership proof')
-        if len(message.encode('utf-8')) > MAX_SPARK_MESSAGE_BYTES:
+        try:
+            message_len = len(message.encode('utf-8'))
+        except UnicodeEncodeError:
+            raise RPCError(BAD_REQUEST, 'message is not valid UTF-8') from None
+        if message_len > MAX_SPARK_MESSAGE_BYTES:
             raise RPCError(BAD_REQUEST, 'message exceeds 1024 bytes')
 
         self.bump_cost(5.0)

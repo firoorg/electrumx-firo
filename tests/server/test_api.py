@@ -214,6 +214,7 @@ def test_firo_verify_message_with_spark_address():
         (valid_address, valid_proof[:-2], 'message'),
         (valid_address, 'zz' * 130, 'message'),
         (valid_address, valid_proof, '€' * 342),
+        (valid_address, valid_proof, '\ud800'),
     ]
     for args in invalid_requests:
         ensure_text_exception(test_invalid_request(args), RPCError)
