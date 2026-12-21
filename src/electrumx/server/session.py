@@ -1277,14 +1277,16 @@ class ElectrumX(SessionBase):
             self.unsubscribe_hashX(hashX)
             return None
 
-    async def hashX_listunspent(self, hashX):
+    async def hashX_listunspent(self, hashX, include_mempool=True):
         '''Return the list of UTXOs of a script hash, including mempool
-        effects.'''
+        effects unless include_mempool is false.'''
         utxos = await self.db.all_utxos(hashX)
         utxos = sorted(utxos)
-        utxos.extend(await self.mempool.unordered_UTXOs(hashX))
+        spends = set()
+        if include_mempool:
+            utxos.extend(await self.mempool.unordered_UTXOs(hashX))
+            spends = await self.mempool.potential_spends(hashX)
         self.bump_cost(1.0 + len(utxos) / 50)
-        spends = await self.mempool.potential_spends(hashX)
 
         return [{'tx_hash': hash_to_hex_str(utxo.tx_hash),
                  'tx_pos': utxo.tx_pos,
@@ -1338,10 +1340,13 @@ class ElectrumX(SessionBase):
         hashX = scripthash_to_hashX(scripthash)
         return await self.unconfirmed_history(hashX)
 
-    async def scripthash_listunspent(self, scripthash):
-        '''Return the list of UTXOs of a scripthash.'''
+    async def scripthash_listunspent(self, scripthash, include_mempool=True):
+        '''Return the list of UTXOs of a scripthash.
+
+        include_mempool: if false, only mined blocks are considered.'''
         hashX = scripthash_to_hashX(scripthash)
-        return await self.hashX_listunspent(hashX)
+        assert_boolean(include_mempool)
+        return await self.hashX_listunspent(hashX, include_mempool)
 
     async def scripthash_subscribe(self, scripthash):
         '''Subscribe to a script hash.
