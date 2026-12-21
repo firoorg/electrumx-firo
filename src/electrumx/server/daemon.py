@@ -656,6 +656,9 @@ class FiroMtpDaemon(Daemon):
     async def getsparknamedata(self, params):
         return await self._send_single('getsparknamedata', params)
 
+    async def verifymessagewithsparkaddress(self, params):
+        return await self._send_single('verifymessagewithsparkaddress', params)
+
     async def getfeerate(self):
         return await self._send_single('getfeerate')
 
