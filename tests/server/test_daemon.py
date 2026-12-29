@@ -352,6 +352,14 @@ async def test_firo_getblockheader(firo_daemon):
     assert await firo_daemon.getblockheader(block_hash) == result
 
 
+@pytest.mark.asyncio
+async def test_firo_verify_message_with_spark_address(firo_daemon):
+    params = ['s' * 144, 'ab' * 130, 'forum challenge']
+    firo_daemon.session = ClientSessionGood(
+        ('verifymessagewithsparkaddress', params, True))
+    assert await firo_daemon.verifymessagewithsparkaddress(params) is True
+
+
 # Batch tests
 
 @pytest.mark.asyncio
